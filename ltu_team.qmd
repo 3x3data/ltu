@@ -1,0 +1,1557 @@
+---
+title: 'LTU'
+format: dashboard
+logo: logo.png
+
+echo: false
+---
+``` {python}
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+team_name = 'LITHUANIA'
+
+data = pd.read_excel('LTU26.xls')
+
+data['COMB'] = data['COMB'].replace({ 
+                    'NB': 'NO BALL SCREEN',
+                    'PR': 'BALL SCREEN',
+                    'HO': 'HAND OFF'})
+
+data['DEF TF'] = data['DEF TF'].replace({
+                    'NB': 'NO BONUS',
+                    '1B': 'FOUL BONUS',
+                    '2B': 'FOUL BONUS'})
+
+data['P'] = data['P'].replace({
+                    1: 'FIRST',
+                    2: 'SECOND',
+                    3: 'THIRD'})
+
+o = data[(data['OFF TEAM'] == team_name)]
+d = data[(data['DEF TEAM'] == team_name)]
+
+o_win = o[(o['W TEAM'] == team_name)]
+d_win = d[(d['W TEAM'] == team_name)]
+o_lost = o[(o['L TEAM'] == team_name)]
+d_lost = d[(d['L TEAM'] == team_name)]
+
+games = len(o['GAME ID'].unique())
+win_games = len(o_win['GAME ID'].unique())
+
+```
+
+# TEAM
+
+## TEAM ROW 1/3 {height="30%"}
+
+::: {.valuebox title='GAMES' color="white" icon="check-circle-fill"}
+`{python} games`
+:::
+::: {.valuebox title='WINS' color="white" icon="hand-thumbs-up-fill"}
+`{python} win_games`
+:::
+::: {.valuebox title='PERCENTAGE' color="white" icon="percent"}
+`{python} round(win_games/games*100, 2)`
+:::
+
+## TEAM ROW 2/3 {height="65%"}
+
+```{python}
+base_statistics = pd.DataFrame({
+    'KAT': ['TOTAL', 'GAMES WON', 'GAMES LOST'],
+    'OFF EFF': [o['PS'].mean(), 
+                o_win['PS'].mean(),
+                o_lost['PS'].mean()],
+    'DEF EFF': [d['PS'].mean(),
+                d_win['PS'].mean(),
+                d_lost['PS'].mean()]
+})
+base_statistics = base_statistics.round(2)
+cats = base_statistics['KAT']
+v1 = base_statistics['OFF EFF']
+v2 = base_statistics['DEF EFF']
+w = 0.3
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(9.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('POSSESSIONS EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+```
+## TEAM ROW 3/3 {height="5%"}
+*possessions efficiency = points per possession*
+
+# TRIO
+
+```{python}
+
+of = o.groupby('OFF TRIO')['PS'].agg(
+                    TOTAL_OFF_POSS = 'count',
+                    TOTAL_OFF_PTS = 'sum',
+                    TOTAL_OFF_EFF = 'mean')
+
+co = o[(o['PSTART'] == 'C')]
+cof = co.groupby('OFF TRIO')['PS'].agg(
+                    CHECK_OFF_POSS = 'count',
+                    CHECK_OFF_PTS = 'sum',
+                    CHECK_OFF_EFF = 'mean')
+
+de = d.groupby('DEF TRIO')['PS'].agg(
+                    TOTAL_DEF_POSS = 'count',
+                    TOTAL_DEF_PTS = 'sum',
+                    TOTAL_DEF_EFF = 'mean')
+
+do = d[(d['PSTART'] == 'D')]
+dof = do.groupby('DEF TRIO')['PS'].agg(
+                    CHECK_DEF_POSS = 'count',
+                    CHECK_DEF_PTS = 'sum',
+                    CHECK_DEF_EFF = 'mean')
+
+trios = o['OFF TRIO'].unique()
+rebs = []
+for trio in trios:
+    offreb = o[o['OFF TRIO'] == trio]['OFFR'].count()
+    defreb = d[d['DEF TRIO'] == trio]['DEFR'].count()
+    offrebtot = o[o['OFF TRIO'] == trio]['REBC'].count()
+    defrebtot = d[d['DEF TRIO'] == trio]['REBC'].count()
+    rebs.append({   'TRIO': trio,
+                    'OFF REB': offreb,
+                    'DEF REB': defreb,
+                    'TOT OFF REB': offrebtot,
+                    'TOT DEF REB': defrebtot})
+trios = pd.DataFrame(rebs)
+trios['OFF_REB EFF'] = (trios['OFF REB'] / trios['TOT OFF REB']*100).round(1)
+trios['OFF_REB EFF'] = trios['OFF_REB EFF'].astype(str) + '%'
+trios['DEF_REB EFF'] = (trios['DEF REB'] / trios['TOT DEF REB']*100).round(1)
+trios['DEF_REB EFF'] = trios['DEF_REB EFF'].astype(str) + '%'
+trios = trios.set_index('TRIO')
+
+
+df_list = [of, de, cof, dof, trios]
+trio = pd.concat(df_list, axis=1)
+trio['TOTAL_OFF_EFF'] = (trio['TOTAL_OFF_EFF']).round(2)
+trio['TOTAL_DEF_EFF'] = (trio['TOTAL_DEF_EFF']).round(2)
+trio['CHECK_OFF_EFF'] = (trio['CHECK_OFF_EFF']).round(2)
+trio['CHECK_DEF_EFF'] = (trio['CHECK_DEF_EFF']).round(2)
+trio = trio.sort_values(['TOTAL_OFF_POSS'], ascending=False)
+trio['POSS_EFF'] = trio['TOTAL_OFF_EFF'] - trio['TOTAL_DEF_EFF']
+trio['LIVE_OFF_EFF'] = ((trio['TOTAL_OFF_PTS'] - trio['CHECK_OFF_PTS']) / (trio['TOTAL_OFF_POSS'] - trio['CHECK_OFF_POSS'])).round(2)
+trio['LIVE_DEF_EFF'] = ((trio['TOTAL_DEF_PTS'] - trio['CHECK_DEF_PTS']) / (trio['TOTAL_DEF_POSS'] - trio['CHECK_DEF_POSS'])).round(2)
+trio['LIVE_EFF'] = trio['LIVE_OFF_EFF'] - trio['LIVE_DEF_EFF']
+trio_final = trio[['TOTAL_OFF_EFF', 'TOTAL_DEF_EFF', 'CHECK_OFF_EFF', 'CHECK_DEF_EFF', 'LIVE_OFF_EFF', 'LIVE_DEF_EFF', 'OFF_REB EFF', 'DEF_REB EFF']]
+trio_final = trio_final.rename(columns={
+                    'TOTAL_OFF_EFF': 'TOTAL OFF',
+                    'TOTAL_DEF_EFF': 'TOTAL DEF',
+                    'CHECK_OFF_EFF': 'CHECK OFF',
+                    'CHECK_DEF_EFF': 'CHECK DEF',
+                    'LIVE_OFF_EFF': 'LIVE OFF',
+                    'LIVE_DEF_EFF': 'LIVE DEF',
+                    'OFF_REB EFF': 'OFF REB',
+                    'DEF_REB EFF': 'DEF REB'})
+trio_final
+
+
+```
+
+# POSS START
+
+## POSS START ROW 1/2 {height="60%"}
+```{python}
+o_pstartas = o.groupby(['PSTART']).agg(
+                    O_PS = ('PS', 'count'),
+                    O_EF = ('PS', 'mean'))
+o_pstartas['O_PR'] = o_pstartas['O_PS'] / o_pstartas['O_PS'].sum()
+o_pstartas['O_EF'] = o_pstartas['O_EF']
+o_pstartas = o_pstartas[['O_PR' , 'O_EF']].round(2)
+o_pstartas = o_pstartas.rename(index={
+                    'C': 'CHECK',
+                    'D': 'DEF REB',
+                    'O': 'OFF REB',
+                    'P': 'POINTS',
+                    'S': 'STEAL'})
+o_pstartas = o_pstartas.reindex(['CHECK', 'POINTS', 'DEF REB', 'OFF REB', 'STEAL'])
+o_pstartas = o_pstartas.rename_axis("PSTART").reset_index()
+
+d_pstartas = d.groupby(['PSTART']).agg(
+                    D_PS = ('PS', 'count'),
+                    D_EF = ('PS', 'mean'))
+d_pstartas['D_PR'] = d_pstartas['D_PS'] / d_pstartas['D_PS'].sum()
+d_pstartas['D_EF'] = d_pstartas['D_EF']
+d_pstartas = d_pstartas[['D_PR' , 'D_EF']].round(2)
+d_pstartas = d_pstartas.rename(index={
+                    'C': 'CHECK',
+                    'D': 'DEF REB',
+                    'O': 'OFF REB',
+                    'P': 'POINTS',
+                    'S': 'STEAL'})
+d_pstartas = d_pstartas.reindex(['CHECK', 'POINTS', 'DEF REB', 'OFF REB', 'STEAL'])
+d_pstartas = d_pstartas.rename_axis("PSTART").reset_index()
+
+total_pstartas = o_pstartas.merge(d_pstartas[['PSTART', 'D_PR', 'D_EF']], on='PSTART')
+
+```
+
+
+### POSS START ROW 1/2 COLUMN 1/3 {width="30%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = o_pstartas['O_PR']
+labels = o_pstartas['PSTART']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [2, 6, 10, 14, 18]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='OFFENSE POSSESIONS')
+
+```
+
+### POSS START ROW 1/2 COLUMN 2/3 {width="40%"}
+
+```{python}
+cats = total_pstartas['PSTART']
+v1 = total_pstartas['O_EF']
+v2 = total_pstartas['D_EF']
+w = 0.4
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+```
+
+### POSS START ROW 1/2 COLUMN 3/3 {width="30%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = d_pstartas['D_PR']
+labels = d_pstartas['PSTART']
+spalvos = plt.color_sequences["tab20b"]
+outer_colors = [spalvos[i] for i in [3, 7, 11, 15, 19]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='DEFENSE POSSESIONS')
+
+```
+
+## POSS START ROW 2/2 {height="40%"}
+```{python}
+cl_win = pd.DataFrame({
+    'KAT': ['CHECK',
+            'LIVE'],
+    'OFF': [o_win[o_win['PSTART'] == 'C']['PS'].mean(),
+            o_win[o_win['PSTART'] != 'C']['PS'].mean()],
+    'DEF': [d_win[d_win['PSTART'] == 'C']['PS'].mean(),
+            d_win[d_win['PSTART'] != 'C']['PS'].mean()]
+})
+
+cl_lost = pd.DataFrame({
+    'KAT': ['CHECK',
+            'LIVE'],
+    'OFF': [o_lost[o_lost['PSTART'] == 'C']['PS'].mean(),
+            o_lost[o_lost['PSTART'] != 'C']['PS'].mean()],
+    'DEF': [d_lost[d_lost['PSTART'] == 'C']['PS'].mean(),
+            d_lost[d_lost['PSTART'] != 'C']['PS'].mean()]
+})
+
+```
+
+
+### POSS START ROW 2/2 COLUMN 1/2 {width="50%"}
+
+
+```{python}
+cats = cl_win['KAT']
+v1 = cl_win['OFF']
+v2 = cl_win['DEF']
+w = 0.25
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('WIN GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+
+```
+
+### POSS START ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+cats = cl_lost['KAT']
+v1 = cl_lost['OFF']
+v2 = cl_lost['DEF']
+w = 0.25
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('LOST GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+```
+
+# POSS END
+
+## POSS END ROW 1/2 {height="60%"}
+
+```{python}
+o_dom = o[o['D'].notna()]
+o_2vs2 = o[o['COMB'].notna()]
+o_1vs1 = o[o['1VS1A'].notna()]
+o_dom = o[o['D'].notna()]
+o_om = o_dom[(o_dom['D'] == 'GD') | (o_dom['D'] == 'UT')]
+o_dm = o_dom[(o_dom['D'] != 'GD') & (o_dom['D'] != 'UT')]
+o_end = pd.DataFrame({
+    'END':[     '2VS2',
+                '1VS1',
+                'DEF MISTAKES',
+                'OFF MISTAKES'],
+    'O_PS':[    o_2vs2['PS'].count(),
+                o_1vs1['PS'].count(),
+                o_dm['PS'].count(),
+                o_om['PS'].count()],
+    'O_EF':[    o_2vs2['PS'].mean(),
+                o_1vs1['PS'].mean(),
+                o_dm['PS'].mean(),
+                o_om['PS'].mean()]})
+
+d_dom = d[d['D'].notna()]
+d_2vs2 = d[d['COMB'].notna()]
+d_1vs1 = d[d['1VS1A'].notna()]
+d_dom = d[d['D'].notna()]
+d_om = d_dom[(d_dom['D'] == 'GD') | (d_dom['D'] == 'UT')]
+d_dm = d_dom[(d_dom['D'] != 'GD') & (d_dom['D'] != 'UT')]
+d_end = pd.DataFrame({
+    'END':[     '2VS2',
+                '1VS1',
+                'DEF MISTAKES',
+                'OFF MISTAKES'],
+    'D_PS':[    d_2vs2['PS'].count(),
+                d_1vs1['PS'].count(),
+                d_dm['PS'].count(),
+                d_om['PS'].count()],
+    'D_EF':[    d_2vs2['PS'].mean(),
+                d_1vs1['PS'].mean(),
+                d_dm['PS'].mean(),
+                d_om['PS'].mean()]})
+
+total_end = o_end.merge(d_end, on='END')
+total_end = total_end[(total_end['END'] != 'OFF MISTAKES')]
+
+
+```
+
+### POSS END ROW 1/2 COLUMN 1/3 {width="30%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = o_end['O_PS']
+labels = o_end['END']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [2, 6, 10, 14]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='OFFENSE POSSESIONS')
+```
+
+### POSS END ROW 1/2 COLUMN 2/3 {width="40%"}
+
+```{python}
+
+cats = total_end['END']
+v1 = total_end['O_EF']
+v2 = total_end['D_EF']
+w = 0.35
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+### POSS END ROW 1/2 COLUMN 3/3 {width="30%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = d_end['D_PS']
+labels = d_end['END']
+spalvos = plt.color_sequences["tab20b"]
+outer_colors = [spalvos[i] for i in [3, 7, 11, 15]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='OFFENSE POSSESIONS')
+
+```
+
+## POSS END ROW 2/2 {height="40%"}
+
+```{python}
+
+w_end = pd.DataFrame({
+    'END':[ 
+        '2VS2',
+        '1VS1',
+        'DEF MISTAKES'],
+    'OW_EF':[
+        o_win[o_win['COMB'].notna()]['PS'].mean(),
+        o_win[o_win['1VS1A'].notna()]['PS'].mean(),
+        o_win[o_win['D'].notna() & (o_win['D'] != 'GD') & (o_win['D'] != 'UT')]['PS'].mean()],
+    'DW_EF':[
+        d_win[d_win['COMB'].notna()]['PS'].mean(),
+        d_win[d_win['1VS1A'].notna()]['PS'].mean(),
+        d_win[d_win['D'].notna() & (d_win['D'] != 'GD') & (d_win['D'] != 'UT')]['PS'].mean()]
+})
+
+l_end = pd.DataFrame({
+    'END':[ 
+        '2VS2',
+        '1VS1',
+        'DEF MISTAKES'],
+    'OL_EF':[
+        o_lost[o_lost['COMB'].notna()]['PS'].mean(),
+        o_lost[o_lost['1VS1A'].notna()]['PS'].mean(),
+        o_lost[o_lost['D'].notna() & (o_lost['D'] != 'GD') & (o_lost['D'] != 'UT')]['PS'].mean()],
+    'DL_EF':[
+        d_lost[d_lost['COMB'].notna()]['PS'].mean(),
+        d_lost[d_lost['1VS1A'].notna()]['PS'].mean(),
+        d_lost[d_lost['D'].notna() & (d_lost['D'] != 'GD') & (d_lost['D'] != 'UT')]['PS'].mean()]
+})
+
+```
+
+### POSS END ROW 2/2 COLUMN 1/2 {width="50%"}
+
+```{python} 
+
+cats = w_end['END']
+v1 = w_end['OW_EF']
+v2 = w_end['DW_EF']
+w = 0.35
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('WON GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+### POSS END ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+
+cats = l_end['END']
+v1 = l_end['OL_EF']
+v2 = l_end['DL_EF']
+w = 0.35
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('LOST GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+
+# 2VS2
+
+## 2VS2 ROW 1/2 {height="60%"}
+
+```{python}
+o_2vs2 = o.groupby(['COMB']).agg(
+                    O_PS = ('PS', 'count'),
+                    O_EF = ('PS', 'mean'))
+o_2vs2 = o_2vs2.reset_index()
+
+d_2vs2 = d.groupby(['COMB']).agg(
+                    D_PS = ('PS', 'count'),
+                    D_EF = ('PS', 'mean'))
+d_2vs2 = d_2vs2.reset_index()
+
+total_2vs2 = o_2vs2.merge(d_2vs2, on='COMB', how='left')
+
+```
+
+### 2VS2 ROW 1/2 COLUMN 1/3 {width="30%"}
+
+```{python}
+o_2vs2 = o.groupby(['COMB']).agg(
+                    O_PS = ('PS', 'count'),
+                    O_EF = ('PS', 'mean'))
+o_2vs2 = o_2vs2.reset_index()
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = o_2vs2['O_PS']
+labels = o_2vs2['COMB']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [2, 6, 10, 14]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='OFFENSE 2VS2 POSSESIONS')
+```
+
+### 2VS2 ROW 1/2 COLUMN 2/3 {width="40%"}
+
+```{python}
+cats = total_2vs2['COMB']
+v1 = total_2vs2['O_EF']
+v2 = total_2vs2['D_EF']
+w = 0.35
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+### 2VS2 ROW 1/2 COLUMN 3/3 {width="30%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = d_2vs2['D_PS']
+labels = d_2vs2['COMB']
+spalvos = plt.color_sequences["tab20b"]
+outer_colors = [spalvos[i] for i in [7, 3, 15]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='DEFENSE 2VS2 POSSESIONS')
+```
+
+## 2VS2 ROW 2/2 {height="40%"}
+
+```{python}
+o_screen_def = o.groupby(['D1M','D2M']).agg(
+                    PS = ('PS', 'count'),
+                    EF = ('PS', 'mean'))
+o_screen_def = o_screen_def.reset_index()
+o_screen_def['D'] = np.where(
+    (o_screen_def['D1M'] == 'F') & (o_screen_def['D2M'] == 'F'), 'FOLLOW',
+                    np.where
+    ((o_screen_def['D1M'] == 'S') & (o_screen_def['D2M'] == 'S'), 'SWITCH', 'MISSCOMUNICATION'))
+o_screen_def = o_screen_def.groupby(['D']).agg(
+                    PS = ('PS', 'sum'),
+                    EF = ('EF', 'mean'))
+o_screen_def = o_screen_def.reset_index()
+o_screen_def['PR'] = o_screen_def['PS'] / o_screen_def['PS'].sum()
+
+d_screen_def = d.groupby(['D1M','D2M']).agg(
+                    PS = ('PS', 'count'),
+                    EF = ('PS', 'mean'))
+d_screen_def = d_screen_def.reset_index()
+d_screen_def['D'] = np.where(
+    (d_screen_def['D1M'] == 'F') & (d_screen_def['D2M'] == 'F'), 'FOLLOW',
+                    np.where
+    ((d_screen_def['D1M'] == 'S') & (d_screen_def['D2M'] == 'S'), 'SWITCH', 'MISSCOMUNICATION'))
+d_screen_def = d_screen_def.groupby(['D']).agg(
+                    PS = ('PS', 'sum'),
+                    EF = ('EF', 'mean'))
+d_screen_def = d_screen_def.reset_index()
+d_screen_def['PR'] = d_screen_def['PS'] / d_screen_def['PS'].sum()
+
+```
+
+### 2VS2 ROW 2/2 COLUMN 1/2 {width="50%"}
+
+```{python}
+
+cats = o_screen_def['D']
+v1 = o_screen_def['PR']
+v2 = o_screen_def['EF']
+w = 0.4
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize = (7.5, 4.65), 
+                       layout = 'constrained')
+spalvos = plt.color_sequences["tab20c"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos[2], edgecolor = 'w', label='POSSESSIONS %')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos[6], edgecolor = 'w', label='EFFICIENCY')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(text = f'{height*100:.0f} %',
+                xy = (bar.get_x() + bar.get_width() / 2, height - 0.05),
+                ha = 'center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}',
+                xy = (bar.get_x() + bar.get_width() / 2, height - 0.05),
+                ha = 'center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('2VS2 OFFENSE', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+### 2VS2 ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+
+cats = d_screen_def['D']
+v1 = d_screen_def['PR']
+v2 = d_screen_def['EF']
+w = 0.4
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos = plt.color_sequences["tab20c"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos[10], edgecolor = 'w', label='POSSESSIONS %')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos[14], edgecolor = 'w', label='EFFICIENCY')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height*100:.0f} %',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center'
+    )
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('2VS2 DEFENSE', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+```
+
+# 1VS1
+
+## 1VS1 ROW 1/2 {height="60%"}
+
+```{python}
+
+o_1vs1 = o.groupby(['1VS1P']).agg(
+                O_PS = ('PS', 'count'),
+                O_EF = ('PS', 'mean'))
+o_1vs1 = o_1vs1.rename(index={'PE': 'PERIMETER', 'PO': 'POST'})                                
+o_1vs1 = o_1vs1.reset_index()
+
+d_1vs1 = d.groupby(['1VS1P']).agg(
+                D_PS = ('PS', 'count'),
+                D_EF = ('PS', 'mean'))
+d_1vs1 = d_1vs1.rename(index={'PE': 'PERIMETER', 'PO': 'POST'})                                
+d_1vs1 = d_1vs1.reset_index()
+
+total_1vs1 = d_1vs1.merge(o_1vs1, on='1VS1P')
+
+
+```
+### 1VS1 ROW 1/2 COLUMN 1/3 {width="30%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = o_1vs1['O_PS']
+labels = o_1vs1['1VS1P']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [2, 6, 10, 14]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='OFFENSE 1VS1 POSSESIONS')
+
+```
+
+### 1VS1 ROW 1/2 COLUMN 2/3 {width="40%"}
+
+```{python}
+
+cats = total_1vs1['1VS1P']
+v1 = total_1vs1['O_EF']
+v2 = total_1vs1['D_EF']
+w = 0.30
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+```
+
+### 1VS1 ROW 1/2 COLUMN 3/3 {width="30%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = d_1vs1['D_PS']
+labels = d_1vs1['1VS1P']
+spalvos = plt.color_sequences["tab20b"]
+outer_colors = [spalvos[i] for i in [3, 7, 11, 15]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='DEFENSE 1VS1 POSSESIONS')
+```
+
+## 1VS1 ROW 2/2 {height="40%"}
+
+```{python}
+
+o_iso_spec = o.groupby(['1VS1P', '1VS1M']).agg(
+                    PS = ('PS', 'count'),
+                    EF = ('PS', 'mean'))
+o_iso_spec  = o_iso_spec.reset_index()
+o_iso_spec['M'] = np.where(
+        (o_iso_spec['1VS1P'] == 'PE') & (o_iso_spec['1VS1M'] == 'B'), 'PERI BACKDOOR', 
+    np.where(
+        (o_iso_spec['1VS1P'] == 'PE') & (o_iso_spec['1VS1M'] == 'D'), 'PERI DRIVE',
+    np.where(
+        (o_iso_spec['1VS1P'] == 'PE') & (o_iso_spec['1VS1M'] == 'S'), 'PERI SHOT',
+    np.where(
+        (o_iso_spec['1VS1P'] == 'PO') & (o_iso_spec['1VS1M'] == 'D'), 'POST DRIVE','POST SEAL'))))
+o_iso_spec['PR'] = o_iso_spec['PS'] / o_iso_spec['PS'].sum()
+
+d_iso_spec = d.groupby(['1VS1P', '1VS1M']).agg(
+                    PS = ('PS', 'count'),
+                    EF = ('PS', 'mean'))
+d_iso_spec  = d_iso_spec.reset_index()
+d_iso_spec['M'] = np.where(
+        (d_iso_spec['1VS1P'] == 'PE') & (d_iso_spec['1VS1M'] == 'B'), 'PERI BACKDOOR', 
+    np.where(
+        (d_iso_spec['1VS1P'] == 'PE') & (d_iso_spec['1VS1M'] == 'D'), 'PERI DRIVE',
+    np.where(
+        (d_iso_spec['1VS1P'] == 'PE') & (d_iso_spec['1VS1M'] == 'S'), 'PERI SHOT',
+    np.where(
+        (d_iso_spec['1VS1P'] == 'PO') & (d_iso_spec['1VS1M'] == 'D'), 'POST DRIVE','POST SEAL'))))
+d_iso_spec['PR'] = d_iso_spec['PS'] / d_iso_spec['PS'].sum()
+
+
+```
+
+### 1VS1 ROW 2/2 COLUMN 1/2 {width="50%"}
+
+```{python}
+
+cats = o_iso_spec['M']
+v1 = o_iso_spec['PR']
+v2 = o_iso_spec['EF']
+w = 0.4
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize = (7.5, 4.65), 
+                       layout = 'constrained')
+spalvos = plt.color_sequences["tab20c"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos[2], edgecolor = 'w', label='POSSESSIONS %')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos[6], edgecolor = 'w', label='EFFICIENCY')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(text = f'{height*100:.0f} %',
+                xy = (bar.get_x() + bar.get_width() / 2, height - 0.05),
+                ha = 'center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}',
+                xy = (bar.get_x() + bar.get_width() / 2, height - 0.05),
+                ha = 'center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('1VS1 OFFENSE', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+### 1VS1 ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+
+cats = d_iso_spec['M']
+v1 = d_iso_spec['PR']
+v2 = d_iso_spec['EF']
+w = 0.4
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos = plt.color_sequences["tab20c"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos[10], edgecolor = 'w', label='POSSESSIONS %')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos[14], edgecolor = 'w', label='EFFICIENCY')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height*100:.0f} %',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('1VS1 DEFENSE', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+# SHOTS
+
+## SHOTS ROW 1/2 {height="60%"}
+
+```{python}
+
+shots = pd.DataFrame({
+    'SHOT': ['1PT', '2PT'],
+    'O_PS': [o[o['1PTA'].notna()]['PS'].count(), o[o['2PTA'].notna()]['PS'].count()],  
+    'O_EF': [o[o['1PTA'].notna()]['PS'].mean(), o[o['2PTA'].notna()]['PS'].mean()],
+    'D_PS': [d[d['1PTA'].notna()]['PS'].count(), d[d['2PTA'].notna()]['PS'].count()],
+    'D_EF': [d[d['2PTA'].notna()]['PS'].mean(), d[d['2PTA'].notna()]['PS'].mean()]
+})
+
+```
+
+### SHOTS ROW 1/2 COLUMN 1/3 {width="30%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = shots['O_PS']
+labels = shots['SHOT']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [2, 6, 10]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='SHOT SELECTION - OFFENSE')
+```
+
+### SHOTS ROW 1/2 COLUMN 2/3 {width="40%"}
+
+```{python}
+
+cats = shots['SHOT']
+v1 = shots['O_EF']
+v2 = shots['D_EF']
+w = 0.30
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+```
+
+### SHOTS ROW 1/2 COLUMN 3/3 {width="30%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = shots['D_PS']
+labels = shots['SHOT']
+spalvos = plt.color_sequences["tab20b"]
+outer_colors = [spalvos[i] for i in [3, 7, 11, 15]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='SHOT SELECTION - DEFENSE')
+```
+
+## SHOTS ROW 2/2 {height="40%"}
+
+```{python}
+
+w_shots = pd.DataFrame({
+    'SHOT': ['1PT', '2PT'],
+    'O_PS': [o_win[o_win['1PTA'].notna()]['PS'].count(), o_win[o_win['2PTA'].notna()]['PS'].count()],  
+    'O_EF': [o_win[o_win['1PTA'].notna()]['PS'].mean(), o_win[o_win['2PTA'].notna()]['PS'].mean()],
+    'D_PS': [d_win[d_win['1PTA'].notna()]['PS'].count(), d_win[d_win['2PTA'].notna()]['PS'].count()],
+    'D_EF': [d_win[d_win['2PTA'].notna()]['PS'].mean(), d_win[d_win['2PTA'].notna()]['PS'].mean()]
+})
+
+l_shots = pd.DataFrame({
+    'SHOT': [   '1PT',
+                '2PT'],
+    'O_PS': [   o_lost[o_lost['1PTA'].notna()]['PS'].count(),
+                o_lost[o_lost['2PTA'].notna()]['PS'].count()],  
+    'O_EF': [   o_lost[o_lost['1PTA'].notna()]['PS'].mean(),
+                o_lost[o_lost['2PTA'].notna()]['PS'].mean()],
+    'D_PS': [   d_lost[d_lost['1PTA'].notna()]['PS'].count(),
+                d_lost[d_lost['2PTA'].notna()]['PS'].count()],
+    'D_EF': [   d_lost[d_lost['2PTA'].notna()]['PS'].mean(),
+                d_lost[d_lost['2PTA'].notna()]['PS'].mean()]
+})
+
+
+```
+
+### HOTS ROW 2/2 COLUMN 1/2 {width="50%"}
+
+```{python}
+cats = w_shots['SHOT']
+v1 = w_shots['O_EF']
+v2 = w_shots['D_EF']
+w = 0.30
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('WON GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+```
+
+### HOTS ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+cats = l_shots['SHOT']
+v1 = l_shots['O_EF']
+v2 = l_shots['D_EF']
+w = 0.30
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('LOST GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+```
+
+# FOUL BONUS
+
+## FOUL BONUS ROW 1/2 {height="60%"}
+
+```{python}
+o_fb = o.groupby(['DEF TF']).agg(
+                    O_PS = ('PS', 'count'),
+                    O_EF = ('PS', 'mean'))
+d_fb = d.groupby(['DEF TF']).agg(
+                    D_PS = ('PS', 'count'),
+                    D_EF = ('PS', 'mean'))
+t_fb = o_fb.join(d_fb)
+t_fb = t_fb.reset_index()
+t_fb = t_fb.sort_values(by='DEF TF', ascending=False)
+```
+
+### FOUL BONUS ROW 1/2 COLUMN 1/3 {width="30%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = t_fb['O_PS']
+labels = t_fb['DEF TF']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [2, 6, 10]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='OFFENSE')
+
+```
+
+### FOUL BONUS ROW 1/2 COLUMN 2/3 {width="40%"}
+
+``` {python}
+
+cats = t_fb['DEF TF']
+v1 = t_fb['O_EF']
+v2 = t_fb['D_EF']
+w = 0.30
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+
+```
+
+### FOUL BONUS ROW 1/2 COLUMN 3/3 {width="30%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = t_fb['D_PS']
+labels = t_fb['DEF TF']
+spalvos = plt.color_sequences["tab20b"]
+outer_colors = [spalvos[i] for i in [3, 7, 11]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='DEFENSE')
+
+```
+
+## FOUL BONUS ROW 2/2 {height="40%"}
+
+```{python}
+
+ow_fb = o_win.groupby(['DEF TF']).agg(
+                    O_PS = ('PS', 'count'),
+                    O_EF = ('PS', 'mean'))
+dw_fb = d_win.groupby(['DEF TF']).agg(
+                    D_PS = ('PS', 'count'),
+                    D_EF = ('PS', 'mean'))
+tw_fb = ow_fb.join(dw_fb)
+tw_fb = tw_fb.reset_index()
+tw_fb = tw_fb.sort_values(by='DEF TF', ascending=False)
+
+ol_fb = o_lost.groupby(['DEF TF']).agg(
+                    O_PS = ('PS', 'count'),
+                    O_EF = ('PS', 'mean'))
+dl_fb = d_lost.groupby(['DEF TF']).agg(
+                    D_PS = ('PS', 'count'),
+                    D_EF = ('PS', 'mean'))
+tl_fb = ol_fb.join(dl_fb)
+tl_fb = tl_fb.reset_index()
+tl_fb = tl_fb.sort_values(by='DEF TF', ascending=False)
+
+```
+
+### FOUL BONUS ROW 2/2 COLUMN 1/2 {width="50%"}
+
+```{python}
+
+cats = tw_fb['DEF TF']
+v1 = tw_fb['O_EF']
+v2 = tw_fb['D_EF']
+w = 0.30
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('WON GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+```
+
+### FOUL BONUS ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+
+cats = tl_fb['DEF TF']
+v1 = tl_fb['O_EF']
+v2 = tl_fb['D_EF']
+w = 0.30
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(
+        text = f'{height:.2f}',
+        xy=(bar.get_x() + bar.get_width() / 2, height - 0.05),
+        ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.set_xticks(x, cats)
+ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+ax.set_title('LOST GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+ax.legend(loc='upper center', frameon=False)
+```
+
+# PERIODS
+
+## PERIODS ROW 1/2 {height="60%"}
+
+```{python}
+
+o_period = o.groupby(['P']).agg(O_EF = ('PS', 'mean'))
+o_period = o_period.reset_index()
+d_period = d.groupby(['P']).agg(D_EF = ('PS', 'mean'))
+d_period = d_period.reset_index()
+total_period = o_period.merge(d_period, on='P')
+
+cats = total_period['P']
+v1 = total_period['O_EF']
+v2 = total_period['D_EF']
+w = 0.3
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+
+```
+
+## PERIODS ROW 2/2 {height="40%"}
+
+```{python}
+
+w_o_period = o_win.groupby(['P']).agg(O_EF = ('PS', 'mean'))
+w_o_period = w_o_period.reset_index()
+w_d_period = d_win.groupby(['P']).agg(D_EF = ('PS', 'mean'))
+w_d_period = w_d_period.reset_index()
+w_total_period = w_o_period.merge(w_d_period, on='P')
+
+l_o_period = o_lost.groupby(['P']).agg(O_EF = ('PS', 'mean'))
+l_o_period = l_o_period.reset_index()
+l_d_period = d_lost.groupby(['P']).agg(D_EF = ('PS', 'mean'))
+l_d_period = l_d_period.reset_index()
+l_total_period = l_o_period.merge(l_d_period, on='P')
+
+```
+
+### PERIODS ROW 2/2 COLUMN 1/2 {width="50%"}
+
+```{python}
+
+cats = w_total_period['P']
+v1 = w_total_period['O_EF']
+v2 = w_total_period['D_EF']
+w = 0.3
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('WON GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+```
+
+### PERIODS ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+
+cats = l_total_period['P']
+v1 = l_total_period['O_EF']
+v2 = l_total_period['D_EF']
+w = 0.3
+x = np.arange(len(cats))
+fig, ax = plt.subplots(figsize=(7.5, 4.65), layout='constrained')
+spalvos1 = plt.color_sequences["tab20c"]
+spalvos2 = plt.color_sequences["tab20b"]
+bar1 = plt.bar(x - w/2, v1, width = w, color = spalvos1[6], edgecolor = 'w', label='OFFENSE')
+bar2 = plt.bar(x + w/2, v2, width = w, color = spalvos2[2], edgecolor = 'w', label='DEFENSE')
+for bar in bar1:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+for bar in bar2:
+    height = bar.get_height()
+    ax.annotate(text = f'{height:.2f}', xy=(bar.get_x() + bar.get_width() / 2, height - 0.05), ha='center')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.xticks(x, cats)
+plt.title('LOST GAMES EFFICIENCY', fontsize = 16, fontweight = 'bold')
+plt.legend(frameon=False)
+```
+
+# REBOUNDS
+
+## REBOUNDS ROW 1/2 {height="60%"}
+
+```{python}
+
+off_rebs = pd.DataFrame({
+    'REBS': 
+        [   'OFF REBS',
+            'OPPONENTS'],
+    'TOTAL': 
+        [   o['OFFR'].count(),
+            o['REBC'].count() - o['OFFR'].count()]})
+
+def_rebs = pd.DataFrame({
+    'REBS': 
+        [   'DEF REBS',
+            'OPPONENTS'],
+    'TOTAL': 
+        [   d['DEFR'].count(),
+            d['REBC'].count() - d['DEFR'].count()]})
+
+total_rebs = pd.DataFrame({
+    'REBS': 
+        [   'TOT REBS',
+            'OPPONENTS'],
+    'TOTAL': 
+        [   d['DEFR'].count() + o['OFFR'].count(),
+            d['REBC'].count() - d['DEFR'].count() + o['REBC'].count() - o['OFFR'].count()]})
+
+
+```
+
+### REBOUNDS ROW 1/2 COLUMN 1/3 {width="30%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = off_rebs['TOTAL']
+labels = off_rebs['REBS']
+spalvos = plt.color_sequences["tab20b"]
+outer_colors = [spalvos[i] for i in [11, 15]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='OFFENSE')
+```
+
+### REBOUNDS ROW 1/2 COLUMN 2/3 {width="40%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = total_rebs['TOTAL']
+labels = total_rebs['REBS']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [5, 1]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='TOTAL')
+```
+
+### REBOUNDS ROW 1/2 COLUMN 3/3 {width="30%"}
+
+```{python}
+
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = def_rebs['TOTAL']
+labels = def_rebs['REBS']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [11, 15]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='DEFENSE')
+```
+
+## REBOUNDS ROW 2/2 {height="40%"}
+
+```{python}
+w_total_rebs = pd.DataFrame({
+    'REBS': 
+        [   'TOTAL REBS',
+            'OPPONENTS'],
+    'TOTAL': 
+        [   d_win['DEFR'].count() + o_win['OFFR'].count(),
+            d_win['REBC'].count() - d_win['DEFR'].count() + o_win['REBC'].count() - o_win['OFFR'].count()]})
+
+l_total_rebs = pd.DataFrame({
+    'REBS': 
+        [   'TOTAL REBS',
+            'OPPONENTS'],
+    'TOTAL': 
+        [   d_lost['DEFR'].count() + o_lost['OFFR'].count(),
+            d_lost['REBC'].count() - d_lost['DEFR'].count() + o_lost['REBC'].count() - o_lost['OFFR'].count()]})
+
+```
+
+### REBOUNDS ROW 2/2 COLUMN 1/2 {width="50%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = w_total_rebs['TOTAL']
+labels = w_total_rebs['REBS']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [6, 2]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='WON GAMES TOTAL')
+```
+
+### REBOUNDS ROW 2/2 COLUMN 2/2 {width="50%"}
+
+```{python}
+fig, ax = plt.subplots()
+size = 0.6
+vals1 = l_total_rebs['TOTAL']
+labels = l_total_rebs['REBS']
+spalvos = plt.color_sequences["tab20c"]
+outer_colors = [spalvos[i] for i in [6, 2]]
+ax.pie(vals1, radius=1, labels = labels, textprops={'fontweight': 'bold', 'fontsize': 14}, colors=outer_colors, autopct = '%1.0f%%', pctdistance=1 - size/2,
+       startangle = 0, labeldistance = 1.1,
+       wedgeprops=dict(width=size, edgecolor='w'))
+ax.set(aspect="equal", title='LOST GAMES TOTAL')
+```
